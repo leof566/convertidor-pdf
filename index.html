@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <title>Word ↔ PDF Converter (PWA)</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#000000"/>
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css"/>
+  <!-- Libs desde CDN (el Service Worker las cachea para uso offline tras la 1ª carga) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+  <script>window.pdfjsLib=window['pdfjs-dist/build/pdf']; pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';</script>
+  <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5.0.2/dist/tesseract.min.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="logo"><span>W↔P</span></div>
+      <h1>Word ↔ PDF Converter</h1>
+      <div class="badge">PWA • Offline*</div>
+    </div>
+  </header>
+
+  <main>
+    <div class="card">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="convertir">Convertir</button>
+        <button class="tab-btn" data-tab="escanear">Escanear → PDF</button>
+        <button class="tab-btn" data-tab="ocr">OCR (extraer texto)</button>
+        <button class="tab-btn" data-tab="ayuda">Ayuda</button>
+      </div>
+
+      <!-- CONVERTIR -->
+      <section class="section active" id="convertir">
+        <div class="row">
+          <div>
+            <h3>DOCX → PDF</h3>
+            <label class="label">Seleccionar archivo .docx</label>
+            <input id="docxInput" type="file" accept=".docx"/>
+            <div class="actions">
+              <button id="btnDocxToPdf" class="primary">Convertir a PDF</button>
+              <span class="badge">Formato texto/tabla básico</span>
+            </div>
+          </div>
+          <div>
+            <h3>PDF → DOCX</h3>
+            <label class="label">Seleccionar archivo .pdf</label>
+            <input id="pdfInput" type="file" accept="application/pdf,.pdf"/>
+            <div class="actions">
+              <button id="btnPdfToDocx" class="primary">Convertir a DOCX (texto)</button>
+              <span class="badge">Extrae texto y lo formatea en Word</span>
+            </div>
+          </div>
+        </div>
+        <hr/>
+        <h3>Examinar dispositivo</h3>
+        <p class="small">
+          Puedes elegir un documento y el sistema detectará el tipo:
+          <span class="badge">.docx</span> o <span class="badge">.pdf</span>.
+        </p>
+        <input id="autoInput" type="file" accept=".docx,application/pdf"/>
+        <div id="autoActions" class="actions"></div>
+
+        <div id="render" class="hidden"></div>
+      </section>
+
+      <!-- ESCANEAR -->
+      <section class="section" id="escanear">
+        <p class="small">Usa la cámara del celular para capturar páginas y generar un PDF.</p>
+        <video id="preview" playsinline autoplay muted></video>
+        <div class="actions">
+          <button id="btnStartCam" class="primary">Iniciar cámara</button>
+          <button id="btnCapture" class="ghost" disabled>Capturar página</button>
+          <button id="btnFinishPdf" class="primary" disabled>Finalizar y guardar PDF</button>
+          <button id="btnStopCam" class="ghost" disabled>Detener cámara</button>
+        </div>
+        <div class="badge" id="pagesCount">0 páginas capturadas</div>
+      </section>
+
+      <!-- OCR -->
+      <section class="section" id="ocr">
+        <p class="small">Apunta la cámara a un documento y extrae texto mediante OCR.</p>
+        <video id="ocr-preview" playsinline autoplay muted></video>
+        <div class="actions">
+          <select id="ocrLang">
+            <option value="eng">Inglés (eng)</option>
+            <option value="spa" selected>Español (spa)</option>
+          </select>
+          <button id="btnStartOCR" class="primary">Iniciar cámara</button>
+          <button id="btnCaptureOCR" class="ghost" disabled>Capturar y extraer texto</button>
+          <button id="btnStopOCR" class="ghost" disabled>Detener</button>
+          <button id="btnSaveOcrTxt" class="primary" disabled>Guardar TXT</button>
+          <button id="btnSaveOcrDocx" class="primary" disabled>Guardar DOCX</button>
+        </div>
+        <label class="label">Resultado</label>
+        <textarea id="ocrResult" rows="8" placeholder="Aquí aparecerá el texto extraído..."></textarea>
+        <div class="progress hidden" id="ocrProgress"><div></div></div>
+        <small class="mono">Nota: La primera vez requiere internet para descargar los modelos de OCR; luego queda en caché para uso offline.</small>
+      </section>
+
+      <!-- AYUDA -->
+      <section class="section" id="ayuda">
+        <h3>Notas importantes</h3>
+        <ul>
+          <li>La conversión <b>DOCX→PDF</b> soporta texto y estilos comunes. Diseños complejos pueden variar.</li>
+          <li>La conversión <b>PDF→DOCX</b> extrae texto del PDF y lo reestructura en un documento de Word simple (sin imágenes).</li>
+          <li>OCR offline: abre la app con internet al menos una vez para que se guarden en caché las librerías.</li>
+          <li>Todo el procesamiento ocurre en tu dispositivo (navegador), sin subir archivos a servidores.</li>
+        </ul>
+        <p class="small">Sugerencia: instala la app desde el navegador (Agregar a la pantalla de inicio).</p>
+      </section>
+    </div>
+
+    <footer>
+      © Creada por <b>Leonardo Diaz</b>
+    </footer>
+  </main>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./service-worker.js');
+      });
+    }
+  </script>
+</body>
+</html>

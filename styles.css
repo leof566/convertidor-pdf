@@ -1,0 +1,43 @@
+
+:root{
+  --bg:#000;
+  --panel:#111;
+  --panel-2:#161616;
+  --text:#f1f1f1;
+  --muted:#bdbdbd;
+  --accent:#22d3ee;
+  --accent-2:#0ea5e9;
+  --danger:#ef4444;
+  --ok:#22c55e;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:system-ui,Segoe UI,Roboto,Arial,sans-serif}
+header{position:sticky;top:0;background:linear-gradient(180deg,#000,#000c);backdrop-filter:blur(6px);z-index:5;border-bottom:1px solid #222}
+.header-inner{max-width:980px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:14px 16px}
+.logo{width:36px;height:36px;border-radius:12px;background:#0e7490;display:grid;place-items:center;font-weight:700}
+.logo span{font-size:18px}
+h1{font-size:18px;margin:0}
+main{max-width:980px;margin:0 auto;padding:18px 16px}
+.card{background:var(--panel);border:1px solid #222;border-radius:16px;padding:16px;margin-bottom:16px;box-shadow:0 10px 24px #0008}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tab-btn{background:var(--panel-2);border:1px solid #222;color:var(--text);padding:10px 14px;border-radius:12px;cursor:pointer}
+.tab-btn.active{outline:2px solid var(--accent)}
+.section{display:none}
+.section.active{display:block}
+.label{display:block;font-size:14px;color:var(--muted);margin:8px 0 4px}
+input[type=file],select,button,textarea{width:100%;border-radius:12px;border:1px solid #222;background:#0b0b0b;color:var(--text);padding:10px 12px}
+button{cursor:pointer}
+button.primary{background:linear-gradient(135deg,var(--accent),var(--accent-2));border:none;color:#003}
+button.ghost{background:#0b0b0b}
+.row{display:grid;grid-template-columns:1fr;gap:10px}
+@media(min-width:760px){.row{grid-template-columns:1fr 1fr}}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.badge{display:inline-block;padding:4px 10px;border-radius:999px;background:#0b0b0b;border:1px solid #222;color:var(--muted);font-size:12px}
+footer{opacity:.8;text-align:center;padding:24px 12px;color:var(--muted)}
+#preview,#ocr-preview{width:100%;height:320px;border-radius:12px;background:#000;object-fit:cover}
+hr{border:0;border-top:1px solid #222;margin:16px 0}
+small.mono{font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--muted)}
+kbd{background:#222;padding:2px 6px;border-radius:6px;border:1px solid #333}
+.progress{height:10px;background:#0b0b0b;border:1px solid #222;border-radius:999px;overflow:hidden}
+.progress>div{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-2));width:0%}
+.hidden{display:none}
