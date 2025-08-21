@@ -1,5 +1,5 @@
 
-/* global mammoth, pdfjsLib, Tesseract, JSZip */
+/* global mammoth, pdfjsLib, Tesseract, JSZip, html2canvas */
 (() => {
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => document.querySelectorAll(sel);
@@ -56,19 +56,21 @@
   }
 
   async function docxToPdf(file) {
+    if (!window.jspdf || !window.jspdf.jsPDF) throw new Error('jsPDF no está disponible');
+    if (typeof html2canvas === 'undefined') throw new Error('Falta html2canvas (no se cargó el script)');
     try {
       const arrayBuffer = await file.arrayBuffer();
       const { value: html } = await mammoth.convertToHtml({ arrayBuffer }, {
         styleMap: [
-          'p[style-name=\'Title\'] => h1:fresh',
-          'p[style-name=\'Subtitle\'] => h2:fresh',
+          'p[style-name=\"Title\"] => h1:fresh',
+          'p[style-name=\"Subtitle\"] => h2:fresh',
           'b => strong',
           'i => em'
         ]
       });
 
       const container = document.getElementById('render');
-      container.innerHTML = '<div id="docx-html" style="width:794px; padding:24px; background:#fff; color:#000; font-family:Arial, sans-serif; font-size:12pt; line-height:1.4;">'+html+'</div>';
+      container.innerHTML = '<div id=\"docx-html\" style=\"width:794px; padding:24px; background:#fff; color:#000; font-family:Arial, sans-serif; font-size:12pt; line-height:1.4;\">'+html+'</div>';
       container.classList.remove('hidden');
 
       const { jsPDF } = window.jspdf;
@@ -81,11 +83,11 @@
         },
         margin: [24,24,24,24],
         autoPaging: 'text',
-        html2canvas: { scale: 1.2, useCORS: true }
+        html2canvas: { scale: 1.2, useCORS: true, logging: false }
       });
     } catch (err) {
       console.error(err);
-      alert('No se pudo convertir. Detalle en consola.');
+      alert('No se pudo convertir el DOCX a PDF. Verifica que el archivo sea .docx válido. Revisa la consola para detalles.');
     }
   }
 
@@ -98,7 +100,7 @@
         const page = await pdf.getPage(i);
         const content = await page.getTextContent();
         const strings = content.items.map(it => it.str);
-        fullText += strings.join(' ') + '\n\n';
+        fullText += strings.join(' ') + '\\n\\n';
       }
       const docxBlob = await buildDocxFromText(fullText.trim() || '(Documento sin texto)');
       downloadBlob(docxBlob, replaceExt(file.name, 'docx'));
@@ -125,7 +127,6 @@
   }
 
   async function buildDocxFromText(text){
-    // Build a minimal DOCX (WordprocessingML) with plain paragraphs using JSZip
     const zip = new JSZip();
 
     const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -141,34 +142,18 @@
       <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
     </Types>`;
 
-    // Split text into paragraphs
     const paragraphs = text.split(/\n+/).map(line => {
       const safe = escapeXml(line);
       return `<w:p><w:r><w:t xml:space="preserve">${safe}</w:t></w:r></w:p>`;
     }).join('');
 
     const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-    <w:document xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas"
-      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-      xmlns:o="urn:schemas-microsoft-com:office:office"
-      xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-      xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"
-      xmlns:v="urn:schemas-microsoft-com:vml"
-      xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing"
-      xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
-      xmlns:w10="urn:schemas-microsoft-com:office:word"
-      xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
-      xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"
-      xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup"
-      xmlns:wpi="http://schemas.microsoft.com/office/word/2010/wordprocessingInk"
-      xmlns:wne="http://schemas.microsoft.com/office/word/2006/wordml"
-      xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"
-      mc:Ignorable="w14 wp14">
+    <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
       <w:body>
         ${paragraphs}
         <w:sectPr>
           <w:pgSz w:w="11906" w:h="16838"/>
-          <w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/>
+          <w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/>
         </w:sectPr>
       </w:body>
     </w:document>`;
@@ -214,8 +199,39 @@
   const btnFinishPdf = $('#btnFinishPdf');
   const btnStopCam = $('#btnStopCam');
   const pagesCount = $('#pagesCount');
+  const pageSizeSel = $('#pageSize');
+  const bright = $('#bright');
+  const contrast = $('#contrast');
+
   const captured = [];
   let stream = null;
+
+  function pageAspect(name){
+    switch(name){
+      case 'A4': return 210/297;
+      case 'Legal': return 216/356;
+      case 'Letter': return 216/279;
+      default: return 210/297;
+    }
+  }
+
+  function cropToAspect(sourceCanvas, targetAspect){
+    const sw = sourceCanvas.width, sh = sourceCanvas.height;
+    const sourceAspect = sw / sh;
+    let sx=0, sy=0, cw=sw, ch=sh;
+    if (sourceAspect > targetAspect){
+      cw = Math.round(sh * targetAspect);
+      sx = Math.round((sw - cw)/2);
+    } else {
+      ch = Math.round(sw / targetAspect);
+      sy = Math.round((sh - ch)/2);
+    }
+    const out = document.createElement('canvas');
+    out.width = cw; out.height = ch;
+    const ctx = out.getContext('2d');
+    ctx.drawImage(sourceCanvas, sx, sy, cw, ch, 0, 0, cw, ch);
+    return out;
+  }
 
   btnStartCam.addEventListener('click', async () => {
     try {
@@ -235,29 +251,39 @@
     const settings = track.getSettings();
     const w = settings.width || 1280;
     const h = settings.height || 720;
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(video, 0, 0, w, h);
-    canvas.toBlob(b => {
+    const raw = document.createElement('canvas');
+    raw.width = w;
+    raw.height = h;
+    const rctx = raw.getContext('2d');
+    const b = parseInt(bright.value || '100', 10);
+    const c = parseInt(contrast.value || '100', 10);
+    rctx.filter = `brightness(${b}%) contrast(${c}%)`;
+    rctx.drawImage(video, 0, 0, w, h);
+    const aspect = pageAspect(pageSizeSel.value);
+    const cropped = cropToAspect(raw, aspect);
+    cropped.toBlob(b => {
       captured.push(b);
       pagesCount.textContent = captured.length + ' páginas capturadas';
-    }, 'image/jpeg', 0.92);
+    }, 'image/jpeg', 0.95);
   });
 
   btnFinishPdf.addEventListener('click', async () => {
     if (!captured.length) return alert('No hay páginas capturadas.');
     const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF({ unit:'pt', format:'a4', compress:true });
+    const formatMap = { A4: 'a4', Legal: 'legal', Letter: 'letter' };
+    const fmt = formatMap[pageSizeSel.value] || 'a4';
+    const pdf = new jsPDF({ unit:'pt', format: fmt, compress:true, orientation: 'portrait' });
     const pageW = pdf.internal.pageSize.getWidth();
     const pageH = pdf.internal.pageSize.getHeight();
 
     for (let i=0;i<captured.length;i++){
       const imgUrl = URL.createObjectURL(captured[i]);
       const img = await loadImage(imgUrl);
-      const dims = fitContain(img.width, img.height, pageW-40, pageH-40);
-      if (i>0) pdf.addPage();
+      const margin = 20;
+      const availW = pageW - margin*2;
+      const availH = pageH - margin*2;
+      const dims = fitContain(img.width, img.height, availW, availH);
+      if (i>0) pdf.addPage(fmt, 'portrait');
       pdf.addImage(img, 'JPEG', (pageW-dims.w)/2, (pageH-dims.h)/2, dims.w, dims.h, undefined, 'FAST');
       URL.revokeObjectURL(imgUrl);
     }
@@ -336,7 +362,7 @@
 
     ocrProgress.classList.remove('hidden');
     ocrBar.style.width = '10%';
-    const lang = ocrLang.value; // 'spa' or 'eng'
+    const lang = ocrLang.value;
     try {
       const worker = await Tesseract.createWorker(lang, 1, {
         logger: m => {

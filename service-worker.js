@@ -1,5 +1,5 @@
 
-const CACHE_NAME = 'wp-converter-v1';
+const CACHE_NAME = 'wp-converter-v2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -28,8 +28,6 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-
-  // Cache-first para librerías CDN (pdf.js, mammoth, jszip, jspdf, tesseract)
   if (url.hostname.includes('cdn.jsdelivr.net')) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
@@ -45,8 +43,6 @@ self.addEventListener('fetch', (event) => {
     })());
     return;
   }
-
-  // App shell: prefer cache, then network
   event.respondWith((async () => {
     const cached = await caches.match(event.request);
     if (cached) return cached;

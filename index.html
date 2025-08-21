@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="styles.css"/>
   <!-- Libs desde CDN (el Service Worker las cachea para uso offline tras la 1ª carga) -->
   <script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
@@ -76,6 +77,17 @@
         <video id="preview" playsinline autoplay muted></video>
         <div class="actions">
           <button id="btnStartCam" class="primary">Iniciar cámara</button>
+          <select id="pageSize">
+            <option value="A4" selected>A4 (210×297 mm)</option>
+            <option value="Legal">Legal (216×356 mm)</option>
+            <option value="Letter">Letter (216×279 mm)</option>
+          </select>
+          <label class="label">Brillo</label>
+          <input id="bright" type="range" min="50" max="150" step="1" value="100"/>
+          <label class="label">Contraste</label>
+          <input id="contrast" type="range" min="50" max="150" step="1" value="100"/>
+        </div>
+        <div class="actions">
           <button id="btnCapture" class="ghost" disabled>Capturar página</button>
           <button id="btnFinishPdf" class="primary" disabled>Finalizar y guardar PDF</button>
           <button id="btnStopCam" class="ghost" disabled>Detener cámara</button>
